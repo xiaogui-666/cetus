@@ -29,6 +29,7 @@ import {
   type Step,
 } from '../../services/chat/view.js'
 import { Tooltip } from '../base/Tooltip.js'
+import { Orb } from '../base/Orb.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
@@ -75,12 +76,19 @@ export const ReplyArea = memo(function ReplyArea({
   const thinking = message.thinking ?? view.steps.some((step) => step.type === 'thinking')
   const title = thinking ? getAreaTitle(view, streaming, Date.now(), hasResponse) : null
   const stopped = !streaming && !hasResponse
+  // 正在检索网页时换成 searching 球，其余进行中用 working，二者动势差别明显
+  const searching =
+    titleActive && view.steps.some((step) => step.type === 'search' && step.status === 'wip')
   return (
     <div className={styles.area}>
       {title ? (
         <div className={styles.title} onClick={() => setOpen((value) => !value)}>
           <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
-            <IconThinkOutline16 />
+            {titleActive ? (
+              <Orb state={searching ? 'searching' : 'working'} size={20} />
+            ) : (
+              <IconThinkOutline16 />
+            )}
           </span>
           <span className={clsx(styles.titleText, titleActive && styles.shimmer)}>{title}</span>
           {open ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}

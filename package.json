@@ -18,6 +18,7 @@
     "@types/prismjs": "^1.26.1",
     "@types/react": "~18.3.1",
     "@types/react-dom": "~18.3.0",
+    "border-beam": "^1.4.1",
     "clsx": "2.1.1",
     "fflate": "0.8.3",
     "idb": "8.0.3",
@@ -32,6 +33,7 @@
     "prismjs": "1.30.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "thinking-orbs": "^0.3.2",
     "zustand": "4.4.7"
   },
   "devDependencies": {
