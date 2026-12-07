@@ -85,7 +85,7 @@ export const ReplyArea = memo(function ReplyArea({
         <div className={styles.title} onClick={() => setOpen((value) => !value)}>
           <span className={clsx(styles.titleIcon, stopped && styles.stoppedIcon)}>
             {titleActive ? (
-              <Orb state={searching ? 'searching' : 'working'} size={20} />
+              <Orb state={searching ? 'searching' : 'weaving'} size={20} />
             ) : (
               <IconThinkOutline16 />
             )}

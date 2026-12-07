@@ -31,6 +31,8 @@ type Settings = {
   titleModel: string | null
   /** 语音识别与朗读用的供应商 id；null 时跟随当前对话供应商 */
   speechProviderId: string | null
+  /** Beta：开启后模型可以通过工具记住用户信息；默认关闭，须手动开启 */
+  memoryEnabled: boolean
 }
 
 const KEYS = {
@@ -47,6 +49,7 @@ const KEYS = {
   model: 'chat-demo:model',
   titleModel: 'chat-demo:title-model',
   speechProviderId: 'chat-demo:speech-provider',
+  memoryEnabled: 'chat-demo:memory-enabled',
 } as const
 
 const read = (key: string) => {
@@ -126,6 +129,7 @@ export const useSettings = create<Settings>(() => ({
   model: read(KEYS.model) || null,
   titleModel: read(KEYS.titleModel) || null,
   speechProviderId: read(KEYS.speechProviderId) || null,
+  memoryEnabled: read(KEYS.memoryEnabled) === 'true',
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -192,4 +196,9 @@ export const setTitleModel = (titleModel: string | null) => {
 export const setSpeechProviderId = (speechProviderId: string | null) => {
   write(KEYS.speechProviderId, speechProviderId)
   useSettings.setState({ speechProviderId })
+}
+
+export const setMemoryEnabled = (memoryEnabled: boolean) => {
+  write(KEYS.memoryEnabled, String(memoryEnabled))
+  useSettings.setState({ memoryEnabled })
 }

@@ -283,6 +283,26 @@ const toAssistantParam = (
   }
 }
 
+/**
+ * 工具往返：把本轮已生成的内容连同模型发起的工具调用拼成 assistant 消息。
+ *
+ * 模型发起工具调用后，这一轮的回答并未结束 —— 必须把调用原样回传，
+ * 再附上执行结果，模型才能接着把话说完。
+ */
+export const toToolRoundParam = (
+  reply: AssistantMessage,
+  calls: { id: string; name: string; input: unknown }[]
+): Extract<MessageParam, { role: 'assistant' }> => {
+  const base = toAssistantParam(reply)
+  return {
+    role: 'assistant',
+    content: [
+      ...base.content,
+      ...calls.map(({ id, name, input }) => ({ type: 'tool_use' as const, id, name, input })),
+    ],
+  }
+}
+
 /** 历史中会进入请求上下文的轮次：提问后紧跟可用回答的才保留 */
 export const getContextRounds = (history: Message[]): [UserMessage, AssistantMessage][] => {
   const rounds: [UserMessage, AssistantMessage][] = []

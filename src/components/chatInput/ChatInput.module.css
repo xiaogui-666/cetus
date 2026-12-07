@@ -12,12 +12,27 @@
   border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
   background: var(--dsw-specific-input-major);
   overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  /* 聚焦时描边转品牌色：原来聚焦没有任何反馈，用户不知道光标到底在不在这 */
+  &:focus-within {
+    border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 60%, transparent);
+  }
 }
 
 .session {
   box-shadow:
     0 4px 10px rgba(0, 0, 0, 0.02),
     0 2px 4px rgba(0, 0, 0, 0.04);
+
+  &:focus-within {
+    box-shadow:
+      0 4px 10px rgba(0, 0, 0, 0.02),
+      0 2px 4px rgba(0, 0, 0, 0.04),
+      0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  }
 }
 
 .home {
@@ -28,6 +43,18 @@
 
   [data-ds-dark-theme] & {
     box-shadow: none;
+  }
+
+  &:focus-within {
+    box-shadow:
+      0 4px 12px 0 rgba(0, 0, 0, 0.02),
+      0 2px 2px 0 rgba(72, 104, 178, 0.01),
+      0 30px 60px 0 rgba(72, 104, 178, 0.03),
+      0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+
+    [data-ds-dark-theme] & {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
+    }
   }
 }
 

@@ -23,7 +23,15 @@ import {
   getContextRounds,
   settleReply,
   toRequestMessages,
+  toToolRoundParam,
 } from './reply.js'
+import {
+  MEMORY_TOOL,
+  isMemoryTool,
+  memoryPrompt,
+  runMemoryTool,
+  type MemoryToolResult,
+} from './memoryTool.js'
 import {
   toSessionSummary,
   type AssistantMessage,
@@ -75,6 +83,13 @@ const SAFETY_CHECK = { level: 'high' } as const
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
 const FILE_RETRY_BASE_DELAY = 1000
+/**
+ * 记忆工具往返的最大轮数。
+ *
+ * 模型发起工具调用后这一轮并未结束，必须回传结果让它把话说完；但也必须封顶 ——
+ * 模型一旦陷入反复调用工具的循环，用户的提问就永远拿不到回答。
+ */
+const MEMORY_ROUND_LIMIT = 3
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
@@ -1084,50 +1099,109 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         reply = { ...reply, latestReminder }
         updateReply(sessionId, reply)
         persist(sessionId)
-        const messages = toRequestMessages(
+        const memoryOn = useSettings.getState().memoryEnabled
+        let roundMessages = toRequestMessages(
           prepared.history,
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
           latestReminder
         )
-        const requestBody: CreateMessageRequest = {
-          model: resolveModel(initial.model),
-          system: systemPrompt(),
-          messages,
-          thinking: initial.thinking
-            ? { type: 'enabled', level: useSettings.getState().thinkingLevel }
-            : { type: 'disabled' },
-          safety_check: SAFETY_CHECK,
-          tools: serverTools(initial.search ?? false),
-          ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
-        }
-        // 按供应商协议选实现，两者产出的都是同一套内部事件流
-        const events =
-          getActiveProvider().protocol === 'openai'
-            ? streamOpenAIMessage(currentApiKey(), requestBody, controller.signal)
-            : streamMessage(currentApiKey(), requestBody, controller.signal)
-        const blockIndexes = new Map<number, number>()
-        for await (const event of events) {
-          receivedContent ||= event.type === 'content_block_start'
-          if (
-            event.type === 'message_delta' &&
-            (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
-            event.delta.title?.trim() &&
-            titleRequests.has(controller) &&
-            !controller.signal.aborted &&
-            !get().importingHistory
-          ) {
-            const title = event.delta.title.trim()
-            updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
-            titleRequests.delete(controller)
+        for (let round = 0; round <= MEMORY_ROUND_LIMIT; round += 1) {
+          const requestBody: CreateMessageRequest = {
+            model: resolveModel(initial.model),
+            system: memoryOn ? `${systemPrompt()}\n\n${memoryPrompt()}` : systemPrompt(),
+            messages: roundMessages,
+            thinking: initial.thinking
+              ? { type: 'enabled', level: useSettings.getState().thinkingLevel }
+              : { type: 'disabled' },
+            safety_check: SAFETY_CHECK,
+            tools: [...serverTools(initial.search ?? false), ...(memoryOn ? [MEMORY_TOOL] : [])],
+            // 标题只在第一轮要；工具往返的后续轮次再要一次会重复生成
+            ...(round === 0 && titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           }
-          reply = applyEvent(reply, event, Date.now(), blockIndexes)
-          if (document.visibilityState === 'hidden') {
-            flush()
-          } else {
-            frame ||= requestAnimationFrame(flush)
+          // 按供应商协议选实现，两者产出的都是同一套内部事件流
+          const events =
+            getActiveProvider().protocol === 'openai'
+              ? streamOpenAIMessage(currentApiKey(), requestBody, controller.signal)
+              : streamMessage(currentApiKey(), requestBody, controller.signal)
+          const blockIndexes = new Map<number, number>()
+          // 客户端工具调用不进 reply.blocks（applyEvent 会丢弃），必须旁路收集才能回传
+          const calls: { id: string; name: string; json: string }[] = []
+          const callIndexes = new Map<number, number>()
+          for await (const event of events) {
+            receivedContent ||= event.type === 'content_block_start'
+            if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+              callIndexes.set(event.index, calls.length)
+              calls.push({ id: event.content_block.id, name: event.content_block.name, json: '' })
+            } else if (
+              event.type === 'content_block_delta' &&
+              event.delta.type === 'input_json_delta'
+            ) {
+              const call = calls[callIndexes.get(event.index) ?? -1]
+              if (call) {
+                call.json += event.delta.partial_json
+              }
+            }
+            if (
+              event.type === 'message_delta' &&
+              (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
+              event.delta.title?.trim() &&
+              titleRequests.has(controller) &&
+              !controller.signal.aborted &&
+              !get().importingHistory
+            ) {
+              const title = event.delta.title.trim()
+              updateSession(sessionId, (session) =>
+                session.title ? session : { ...session, title }
+              )
+              titleRequests.delete(controller)
+            }
+            reply = applyEvent(reply, event, Date.now(), blockIndexes)
+            if (document.visibilityState === 'hidden') {
+              flush()
+            } else {
+              frame ||= requestAnimationFrame(flush)
+            }
           }
+          if (calls.length === 0 || controller.signal.aborted) {
+            break
+          }
+          // 执行工具并回传结果，模型才接着把这一轮说完
+          const executed = calls.map((call) => {
+            let input: unknown = {}
+            try {
+              input = call.json ? JSON.parse(call.json) : {}
+            } catch {
+              input = {}
+            }
+            const result: MemoryToolResult = isMemoryTool(call.name)
+              ? runMemoryTool(input)
+              : { ok: false, message: `未知工具 ${call.name}` }
+            return { call, input, result }
+          })
+          const saved = executed.flatMap(({ result }) =>
+            result.ok && result.content ? [result.content] : []
+          )
+          if (saved.length > 0) {
+            reply = { ...reply, memories: [...(reply.memories ?? []), ...saved] }
+          }
+          roundMessages = [
+            ...roundMessages,
+            toToolRoundParam(
+              reply,
+              executed.map(({ call, input }) => ({ id: call.id, name: call.name, input }))
+            ),
+            {
+              role: 'user',
+              content: executed.map(({ call, result }) => ({
+                type: 'tool_result' as const,
+                tool_use_id: call.id,
+                content: result.message,
+                is_error: !result.ok,
+              })),
+            },
+          ]
         }
         reply = settleReply(reply, 'done', Date.now())
         break

@@ -224,4 +224,15 @@ export const zh = {
   latestReminderLanguage: '中文',
   settingsLocaleZhCN: '简体中文',
   settingsLocaleEnUS: 'English',
+  settingsMemory: '记忆',
+  settingsMemoryBeta: 'Beta',
+  settingsMemoryDescription:
+    '开启后，模型可以在对话中主动记住你的偏好与信息。所有记忆只保存在本机浏览器，不会上传。',
+  settingsMemoryEmpty: '还没有任何记忆',
+  settingsMemoryClear: '清空',
+  settingsMemoryAddPlaceholder: '手动添加一条…',
+  settingsMemoryAdd: '添加',
+  settingsMemoryRemove: '删除',
+  memorySaved: '已记住',
+  memorySavedHint: '可在设置 → 记忆中查看或删除',
 } as const

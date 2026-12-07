@@ -17,10 +17,16 @@
   outline: none;
   transition:
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+    opacity var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform 0.12s ease;
 
   &:focus-visible {
     box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+
+  /* 按下时轻微收缩再弹回；幅度小到几乎察觉不到，但没有它点击就像点在图片上 */
+  &:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   &:disabled {

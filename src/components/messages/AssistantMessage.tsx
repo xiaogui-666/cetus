@@ -79,8 +79,19 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
       {waiting ? (
         <div className={styles.waiting}>
-          <Orb state="working" size={20} />
+          <Orb state="breathing" size={20} />
         </div>
+      ) : null}
+      {message.memories?.length ? (
+        <button
+          type="button"
+          className={styles.memories}
+          title={t('memorySavedHint')}
+          onClick={() => openSettings('general')}
+        >
+          <span className={styles.memoriesTag}>{t('memorySaved')}</span>
+          <span className={styles.memoriesText}>{message.memories.join('；')}</span>
+        </button>
       ) : null}
       {notice?.presentation === 'response' ? (
         <Markdown

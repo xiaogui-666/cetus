@@ -235,4 +235,15 @@ export const en = {
   latestReminderLanguage: 'English',
   settingsLocaleZhCN: 'Simplified Chinese',
   settingsLocaleEnUS: 'English',
+  settingsMemory: 'Memory',
+  settingsMemoryBeta: 'Beta',
+  settingsMemoryDescription:
+    'When enabled, the model can remember your preferences and details during chats. Memories stay in this browser only and are never uploaded.',
+  settingsMemoryEmpty: 'No memories yet',
+  settingsMemoryClear: 'Clear all',
+  settingsMemoryAddPlaceholder: 'Add one manually…',
+  settingsMemoryAdd: 'Add',
+  settingsMemoryRemove: 'Remove',
+  memorySaved: 'Remembered',
+  memorySavedHint: 'View or remove it in Settings → Memory',
 } satisfies Record<keyof typeof zh, string>

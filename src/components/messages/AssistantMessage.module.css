@@ -108,3 +108,40 @@
     --search-row-site-logo-color: var(--dsw-alias-interactive-bg-hover);
   }
 }
+
+.memories {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 2px 0 8px;
+  padding: 3px 12px 3px 3px;
+  border: none;
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  background-color: var(--dsw-alias-bg-hover, rgb(127 127 127 / 8%));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s;
+
+  &:hover {
+    background-color: var(--dsw-alias-bg-hover, rgb(127 127 127 / 14%));
+  }
+}
+
+.memoriesTag {
+  flex-shrink: 0;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--dsw-alias-brand-primary);
+  background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+}
+
+.memoriesText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
